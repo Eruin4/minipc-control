@@ -1,0 +1,23 @@
+[Unit]
+Description=Tailnet-only miniPC control page (Tuya power, phone Proton tunnel)
+After=network-online.target iot-api.service
+Wants=network-online.target
+
+[Service]
+User=eruin
+Group=eruin
+WorkingDirectory=/home/eruin/project/minipc-control
+Environment=CONTROL_PORT=8095
+Environment=CONTROL_ALLOWED_LOGINS=owner@example.com
+ExecStart=/usr/bin/python3 -B /home/eruin/project/minipc-control/control.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

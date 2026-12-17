@@ -1,0 +1,11 @@
+// minipc-control: user eruin may only start the two phone exit-mode units.
+// Tunnel and guard units are deliberately excluded (tailscaled Requires= the guard).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        subject.user == "eruin" &&
+        action.lookup("verb") == "start" &&
+        (action.lookup("unit") == "eruin-phone-mode@vpn.service" ||
+         action.lookup("unit") == "eruin-phone-mode@direct.service")) {
+        return polkit.Result.YES;
+    }
+});
