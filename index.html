@@ -5,49 +5,66 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>miniserver</title>
 <style>
+  /* ── shared: eruinserver ↔ miniserver. Keep this block identical in both pages. ── */
   :root { color-scheme: light dark; --bg:#f4f4f2; --card:#fff; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e2de;
           --on:#1f7a4d; --off:#8a8a84; --warn:#b3541e; --btn:#ececE8; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#161615; --card:#21211f; --fg:#ececea; --muted:#9a9a94; --line:#33332f; --on:#4cc38a; --off:#77776f; --warn:#f0915a; --btn:#2c2c29; }
   }
-  * { box-sizing: border-box; }
+  * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
-  main { max-width:520px; margin:0 auto; padding:16px 14px 40px; }
+  main { max-width:620px; margin:0 auto; padding:16px 14px 40px; }
   header { display:flex; align-items:baseline; justify-content:space-between; margin:4px 2px 14px; }
   h1 { font-size:20px; margin:0; }
   a.peer { color:var(--fg); font-size:14px; text-decoration:none; border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-right:4px; }
   #refresh { background:none; border:1px solid var(--line); color:var(--fg); border-radius:8px; padding:6px 12px; font-size:14px; }
   section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
   h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  h2 .aside { float:right; font-weight:400; font-size:12px; }
+  h3 { font-size:13px; margin:14px 0 6px; color:var(--muted); font-weight:600; }
   .row { display:flex; align-items:center; gap:10px; padding:8px 0; }
   .row + .row { border-top:1px solid var(--line); }
-  .name { flex:1; min-width:0; }
-  .name small { display:block; color:var(--muted); font-size:12.5px; }
+  .row .name { flex:1; min-width:0; }
+  .row .name small { display:block; color:var(--muted); font-size:12.5px; }
   .state { font-size:13px; font-weight:600; min-width:44px; text-align:right; color:var(--off); }
-  .state.on { color:var(--on); }
-  .state.err { color:var(--warn); }
+  .state.on { color:var(--on); } .state.err { color:var(--warn); }
   .btns { display:flex; gap:6px; }
   button.act { border:0; border-radius:9px; padding:9px 13px; font-size:14.5px; background:var(--btn); color:var(--fg); min-width:52px; }
   button.act.primary { background:var(--on); color:#fff; }
   button:disabled { opacity:.45; }
   .note { font-size:12.5px; color:var(--muted); margin:8px 0 0; }
   .note.warn { color:var(--warn); }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .tile { border:1px solid var(--line); border-radius:10px; padding:9px 10px; }
-  .tile b { display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:3px; }
-  .tile b i { font-style:normal; font-size:12px; font-weight:600; color:var(--off); }
-  .tile b i.on { color:var(--on); }
-  .tile div { font-size:12.5px; color:var(--muted); line-height:1.5; }
-  .room { font-size:22px; font-weight:600; }
+  .tile { display:block; border:1px solid var(--line); border-radius:11px; padding:10px 11px; }
+  .tile b { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:2px; }
+  .tile small, .tile div { display:block; font-size:12.5px; color:var(--muted); line-height:1.5; }
   .checks { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { font-size:12.5px; border-radius:999px; padding:3px 9px; border:1px solid var(--line); color:var(--muted); }
-  .chip.down, .chip.unknown { border-color:var(--warn); color:var(--warn); font-weight:600; }
-  .chip.warn { border-color:var(--warn); color:var(--warn); }
   .chip.up::before { content:'● '; color:var(--on); }
+  .chip.down, .chip.warn, .chip.unknown { border-color:var(--warn); color:var(--warn); font-weight:600; }
   #issues { margin:0 0 8px; padding:0; list-style:none; font-size:13px; color:var(--warn); }
+  #issues:empty { display:none; }
+  .empty { color:var(--muted); font-size:13px; }
   #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--fg); color:var(--bg);
            padding:9px 14px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; }
   #toast.show { opacity:.95; }
+  /* ── end shared ── */
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tile b i { font-style:normal; font-size:12px; font-weight:600; color:var(--off); }
+  .tile b i.on { color:var(--on); }
+  .room { font-size:22px; font-weight:600; }
+  a.ext { color:inherit; }
+  .huge { font-size:34px; font-weight:700; letter-spacing:-.01em; color:var(--fg) !important; font-variant-numeric:tabular-nums; }
+  .big { font-size:22px; font-weight:600; color:var(--fg) !important; }
+  .bars { display:flex; align-items:flex-end; gap:2px; height:72px; margin-top:4px; border-bottom:1px solid var(--line); }
+  .bars span { flex:1; min-height:1px; background:var(--muted); border-radius:3px 3px 0 0; opacity:.75; }
+  .bars span:hover { opacity:1; }
+  .bars span.zero { background:var(--line); }
+  .bars-axis { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); margin-top:3px; }
+  ul.kv { list-style:none; margin:0; padding:0; font-size:13px; }
+  ul.kv li { display:flex; justify-content:space-between; gap:10px; padding:3px 0; border-bottom:1px dashed var(--line); }
+  ul.kv li span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  ul.kv li span:last-child { font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap; }
+  ul.kv.mono li span:first-child { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; }
 </style>
 </head>
 <body>
@@ -55,7 +72,7 @@
   <header><h1>miniserver</h1><span><a class="peer" href="https://eruinserver.your-tailnet.ts.net/">eruinserver ↗</a> <button id="refresh" type="button">새로고침</button></span></header>
 
   <section id="summary">
-    <h2>상태 <span id="updated" style="float:right;font-weight:400;font-size:12px"></span></h2>
+    <h2>상태 <span id="updated" class="aside"></span></h2>
     <div class="grid">
       <div class="tile"><b>방 <i id="room-age"></i></b><div class="room" id="room">–</div><div id="room-h"></div></div>
       <div class="tile" id="t-main_pc"><b>메인 PC <i></i></b><div></div></div>
@@ -65,7 +82,7 @@
   </section>
 
   <section id="health">
-    <h2>서비스 (miniserver) <span id="health-count" style="float:right;font-weight:400;font-size:12px"></span></h2>
+    <h2>서비스 (miniserver) <span id="health-count" class="aside"></span></h2>
     <ul id="issues"></ul>
     <div class="checks" id="checks"></div>
   </section>
@@ -116,6 +133,29 @@
       <div class="btns"><button class="act primary" data-power="on" type="button">켜기</button><button class="act" data-power="off" type="button">끄기</button></div>
     </div>
     <p class="note warn">‘전체’는 위·아래 두 스위치를 <b>한 번에 함께</b> 켜거나 끕니다. 한쪽만 바꾸려면 위/아래를 쓰세요.</p>
+  </section>
+
+  <section id="site">
+    <h2>공개 사이트 · <a class="ext" href="https://eruin.mooo.com/" rel="noopener">eruin.mooo.com ↗</a> <span id="site-updated" class="aside"></span></h2>
+    <div class="checks" id="site-units"></div>
+    <div class="tile alltime" style="margin-top:10px"><b>누적 방문 <i id="a-since"></i></b>
+      <div class="huge" id="a-total">–</div><div id="a-sub"></div></div>
+    <div class="grid stats" style="margin-top:10px">
+      <div class="tile"><b>요청 <i id="site-window">24시간</i></b><div class="big" id="s-total">–</div><div id="s-total-sub"></div></div>
+      <div class="tile"><b>접속 IP</b><div class="big" id="s-ips">–</div><div id="s-ips-sub"></div></div>
+    </div>
+    <h3>시간대별 요청 <span class="aside" id="s-peak"></span></h3>
+    <div class="bars" id="s-bars" role="img" aria-label="최근 24시간 시간대별 요청 수"></div>
+    <div class="bars-axis"><span id="s-axis-start"></span><span>지금</span></div>
+    <div class="grid" style="margin-top:6px">
+      <div><h3>누가</h3><ul class="kv" id="s-kinds"></ul></div>
+      <div><h3>어떻게 처리했나</h3><ul class="kv" id="s-status"></ul></div>
+    </div>
+    <h3>많이 요청된 경로</h3><ul class="kv mono" id="s-paths"></ul>
+    <h3>많이 접속한 IP</h3><ul class="kv mono" id="s-topips"></ul>
+    <h3>nginx 전체 (로그에 안 남는 연결 포함)</h3><ul class="kv" id="s-nginx"></ul>
+    <h3>DERP 릴레이</h3><ul class="kv" id="s-derp"></ul>
+    <p class="note">로그 기준 최근 24시간. 도메인으로 온 방문자는 스캐너까지 모두 홈페이지를 받습니다(없는 경로는 화면은 같고 코드만 404). IP 직접 접속은 차단합니다. HTTP는 444로 끊어 로그에 남고, HTTPS는 TLS 단계에서 거부해 nginx 전체 카운터에만 잡힙니다. miniserver 자체 점검·DERP도 전체 카운터에만 잡힙니다. 서버는 1분마다 갱신합니다.</p>
   </section>
 </main>
 <div id="toast"></div>
@@ -215,9 +255,76 @@ async function loadStatus() {
   }
 }
 
+const KIND = {browser:'사람(브라우저)', search:'검색엔진 봇', ai:'AI 봇', scanner:'스캐너·공격 시도', bot:'기타 봇·스크립트'};
+const SITE_STATUS = {ok:'정상 응답', not_found:'없는 경로 → 홈 (404)', blocked:'IP 직접 접속 차단 (444)', rate_limited:'속도 제한 (429)',
+                     method:'허용 안 된 방식 (405)', bad_request:'잘못된 요청 (400)', other:'기타'};
+const fmtN = v => (v == null ? '–' : Number(v).toLocaleString('ko-KR'));
+const fmtB = v => { if (v == null) return '–'; const u = ['B','KB','MB','GB','TB']; let i = 0; while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; } return `${v.toFixed(i ? 1 : 0)} ${u[i]}`; };
+const since = t => { if (!t) return '–'; const s = Date.now()/1000 - t; return s < 3600 ? `${Math.round(s/60)}분` : s < 86400 ? `${Math.round(s/3600)}시간` : `${Math.round(s/86400)}일`; };
+
+function kvList(el, rows) {
+  el.textContent = '';
+  for (const [k, v, title] of rows) {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = k; b.textContent = v; if (title) li.title = title; li.append(a, b); el.append(li);
+  }
+  if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = '없음'; el.append(li); }
+}
+
+async function loadSite() {
+  const s = await api('GET', '/api/site');
+  if (!s.ok) { $('#site-updated').textContent = '불러오기 실패'; return; }
+  $('#site-updated').textContent = new Date(s.generated_unix * 1000).toLocaleTimeString('ko-KR');
+  const units = $('#site-units'); units.textContent = '';
+  for (const [label, state, at] of [['웹 (nginx)', s.site_state, s.site_since_unix], ['DERP', s.derp_state, s.derp_since_unix]]) {
+    const el = document.createElement('span'); el.className = 'chip ' + (state === 'active' ? 'up' : 'down');
+    el.textContent = `${label} · ${state === 'active' ? since(at) + '째' : state}`; units.append(el);
+  }
+  const A = s.totals;
+  if (A) {
+    $('#a-total').textContent = fmtN(A.total);
+    $('#a-since').textContent = A.first_unix ? `${new Date(A.first_unix * 1000).toLocaleDateString('ko-KR')}부터` : '';
+    $('#a-sub').textContent = `IP ${fmtN(A.unique_ips)}개 · 사람 ${fmtN(A.kinds.browser)} · 검색봇 ${fmtN(A.kinds.search)} · AI 봇 ${fmtN(A.kinds.ai)} · ` +
+      `스캐너 ${fmtN(A.kinds.scanner)} · 기타 봇 ${fmtN(A.kinds.bot)} · 전송 ${fmtB(A.bytes_sent)}`;
+  } else { $('#a-total').textContent = '–'; $('#a-sub').textContent = '집계 준비 중'; }
+  const L = s.log;
+  if (L) {
+    const partial = L.first_unix && (s.generated_unix - L.first_unix) < (L.window_hours * 3600 - 3600);
+    $('#site-window').textContent = partial ? `로그 시작 후 ${since(L.first_unix)}` : `${L.window_hours}시간`;
+    $('#s-total').textContent = fmtN(L.total);
+    const human = L.kinds.browser || 0;
+    $('#s-total-sub').textContent = `사람 ${fmtN(human)} · 봇·기타 ${fmtN(L.total - human)} · 전송 ${fmtB(L.bytes_sent)}`;
+    $('#s-ips').textContent = fmtN(L.unique_ips);
+    $('#s-ips-sub').textContent = `정상 ${fmtN(L.status.ok)} · 거절 ${fmtN(L.total - L.status.ok)}`;
+    const max = Math.max(1, ...L.hourly), bars = $('#s-bars'); bars.textContent = '';
+    const startH = new Date((s.generated_unix - L.window_hours * 3600) * 1000);
+    L.hourly.forEach((n, i) => {
+      const b = document.createElement('span');
+      b.style.height = n ? `${Math.max(3, n / max * 100)}%` : '1px'; if (!n) b.className = 'zero';
+      const h = new Date(startH.getTime() + i * 3600e3).getHours();
+      b.title = `${h}시~${(h + 1) % 24}시 · ${fmtN(n)}건`; bars.append(b);
+    });
+    $('#s-axis-start').textContent = `${startH.getHours()}시`;
+    $('#s-peak').textContent = `최대 ${fmtN(Math.max(...L.hourly))}건/시간`;
+    kvList($('#s-kinds'), Object.keys(KIND).map(k => [KIND[k], fmtN(L.kinds[k] || 0)]));
+    kvList($('#s-status'), Object.keys(SITE_STATUS).filter(k => L.status[k] || k === 'ok').map(k => [SITE_STATUS[k], fmtN(L.status[k])]));
+    kvList($('#s-paths'), L.top_paths.map(([p, n]) => [p, fmtN(n), p]));
+    kvList($('#s-topips'), L.top_ips.map(([ip, n, k]) => [`${ip} · ${KIND[k] || k}`, fmtN(n)]));
+  } else {
+    $('#s-total').textContent = '–'; $('#s-total-sub').textContent = '접속 로그를 읽을 수 없습니다';
+  }
+  const N = s.nginx;
+  kvList($('#s-nginx'), N ? [['연결 (nginx 시작 후)', fmtN(N.accepts)], ['요청 (nginx 시작 후)', fmtN(N.requests)],
+    ['지금 열린 연결', fmtN(N.active)]] : [['nginx 카운터', '읽기 실패']]);
+  const D = s.derp;
+  kvList($('#s-derp'), D ? [['지금 연결된 기기', fmtN(D.connections)], ['누적 접속', fmtN(D.accepts)],
+    ['받은 데이터', fmtB(D.bytes_received)], ['보낸 데이터', fmtB(D.bytes_sent)]] : [['DERP 통계', '읽기 실패']]);
+}
+
 function refresh() {
   loadStatus();
   loadVpn();
+  loadSite();
   // ceiling-upper/lower share one physical device; one ceiling-all read covers all three rows.
   ['monitor-plug', 'bedroom-light', 'ceiling-all'].forEach(loadDevice);
 }
@@ -254,7 +361,7 @@ for (const btn of $$('[data-vpn]')) btn.addEventListener('click', () => {
 $('#refresh').addEventListener('click', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();
-setInterval(() => { if (!document.hidden) { loadVpn(); loadStatus(); } }, 30000);
+setInterval(() => { if (!document.hidden) { loadVpn(); loadStatus(); loadSite(); } }, 30000);
 </script>
 </body>
 </html>
