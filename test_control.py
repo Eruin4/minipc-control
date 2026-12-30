@@ -126,6 +126,79 @@ class Test(unittest.TestCase):
         self.assertEqual(self.call('PUT', '/api/vpn')[0], 405)
         self.assertEqual(self.call('GET', '/nope')[0], 404)
 
+    def test_site_log_summary(self):
+        now = 1797170000  # 2026-12-13 ~22:13 KST
+        lines = [
+            '1.1.1.1 - - [13/Dec/2026:22:00:00 +0900] "GET / HTTP/1.1" 200 1747 "-" "Mozilla/5.0 (Linux; Android 10) Chrome/158 Mobile Safari/537.36"',
+            '2.2.2.2 - - [13/Dec/2026:21:00:00 +0900] "GET /.env HTTP/1.1" 404 146 "-" "Mozilla/5.0"',
+            '3.3.3.3 - - [13/Dec/2026:20:00:00 +0900] "GET /robots.txt HTTP/1.1" 200 70 "-" "Mozilla/5.0 (compatible; Googlebot/2.1)"',
+            '4.4.4.4 - - [13/Dec/2026:20:30:00 +0900] "GET / HTTP/1.1" 200 1747 "-" "Mozilla/5.0 (compatible; GPTBot/1.2)"',
+            '5.5.5.5 - - [13/Dec/2026:19:00:00 +0900] "GET / HTTP/1.1" 444 0 "-" "-"',
+            '6.6.6.6 - - [13/Dec/2026:19:00:01 +0900] "GET /x?q=1 HTTP/1.1" 429 0 "-" "python-requests/2.32"',
+            '7.7.7.7 - - [10/Dec/2026:19:00:00 +0900] "GET / HTTP/1.1" 200 1747 "-" "Mozilla/5.0"',  # outside 24h
+            'garbage line',
+        ]
+        out = control.parse_log_lines(lines, now)
+        self.assertEqual(out['total'], 6)
+        self.assertEqual(out['unique_ips'], 6)
+        self.assertEqual(out['kinds'], {'browser': 1, 'search': 1, 'ai': 1, 'scanner': 2, 'bot': 1})
+        self.assertEqual(out['status']['ok'], 3)
+        self.assertEqual(out['status']['blocked'], 1)
+        self.assertEqual(out['status']['rate_limited'], 1)
+        self.assertEqual(out['status']['not_found'], 1)
+        self.assertEqual(sum(out['hourly']), 6)
+        self.assertEqual(len(out['hourly']), 24)
+        self.assertIn(['/x', 1], out['top_paths'])  # query string dropped
+
+    def test_log_ts_matches_strptime(self):
+        from datetime import datetime
+        for text in ('13/Dec/2026:22:00:05 +0900', '13/Dec/2026:22:00:59 +0900', '01/Jan/2027:00:00:00 +0000'):
+            want = datetime.strptime(text, '%d/%b/%Y:%H:%M:%S %z').timestamp()
+            self.assertEqual(control.log_ts(text), want)
+        self.assertIsNone(control.log_ts('garbage'))
+
+    def test_site_counters_parse(self):
+        stub = 'Active connections: 3 \nserver accepts handled requests\n 120 120 340 \nReading: 0 Writing: 1 Waiting: 2 \n'
+        self.assertEqual(control.parse_stub_status(stub),
+                         {'active': 3, 'accepts': 120, 'handled': 120, 'requests': 340, 'reading': 0, 'writing': 1, 'waiting': 2})
+        varz = 'derp_accepts 4\nderp_bytes_sent 17796\nderp_current_connections 2\n# HELP x\nother 9\n'
+        self.assertEqual(control.parse_derp_vars(varz), {'accepts': 4, 'bytes_sent': 17796, 'connections': 2})
+
+    def test_site_totals_incremental(self):
+        import gzip as gz
+        d = Path(self.tmp.name)
+        log = d / 'access.log'
+        line = '{ip} - - [13/Dec/2026:22:00:00 +0900] "GET {p} HTTP/1.1" {c} 10 "-" "{ua}"\n'
+        with gz.open(d / 'access.log.1.gz', 'wt') as fh:  # rotated history seeds the first pass
+            fh.write(line.format(ip='9.9.9.9', p='/', c=200, ua='Mozilla/5.0'))
+        log.write_text(line.format(ip='1.1.1.1', p='/.env', c=404, ua='Mozilla/5.0') +
+                       line.format(ip='192.168.0.5', p='/google-automation/', c=200, ua='-') +  # own probe: ignored
+                       '1.1.1.1 - - [13/Dec/2026:22:0')  # half-written line waits for the next pass
+        t = control.SiteTotals(d / 'totals.json', log)
+        t.update(now=1)
+        s = t.snapshot()
+        self.assertEqual((s['total'], s['unique_ips'], s['kinds']['scanner'], s['status']['not_found']), (2, 2, 1, 1))
+        with open(log, 'a') as fh:  # finish the half line, append one more
+            fh.write('0:00 +0900] "GET / HTTP/1.1" 200 10 "-" "Mozilla/5.0"\n')
+            fh.write(line.format(ip='2.2.2.2', p='/', c=200, ua='Googlebot/2.1'))
+        t2 = control.SiteTotals(d / 'totals.json', log)  # survives a restart
+        t2.update(now=2)
+        s = t2.snapshot()
+        self.assertEqual((s['total'], s['unique_ips'], s['kinds']['search']), (4, 3, 1))
+        log.write_text(line.format(ip='3.3.3.3', p='/', c=444, ua='-'))  # copytruncate shrank the file
+        t2.update(now=3)
+        s = t2.snapshot()
+        self.assertEqual((s['total'], s['unique_ips'], s['status']['blocked']), (5, 4, 1))
+        self.assertNotIn('ips', s)
+
+    def test_site_route_cached_and_guarded(self):
+        calls = []
+        self.app.site = lambda config, run: calls.append(1) or {'ok': True, 'n': len(calls)}
+        self.assertEqual(self.call('GET', '/api/site')[0], 200)
+        self.assertEqual(self.call('GET', '/api/site')[0], 200)
+        self.assertEqual(len(calls), 1)  # second view reuses the background result
+        self.assertEqual(self.call('GET', '/api/site', login='')[0], 403)
+
 
 if __name__ == '__main__':
     unittest.main()
