@@ -293,8 +293,8 @@ class SiteTotals:
             s = self.state
             if not s:
                 return None
-            return {k: s[k] for k in ('total', 'bytes_sent', 'first_unix', 'updated_unix', 'kinds', 'status')} | \
-                {'unique_ips': len(s['ips'])}
+            return {k: s[k] for k in ('total', 'bytes_sent', 'first_unix', 'updated_unix')} | \
+                {'kinds': s['kinds'].copy(), 'status': s['status'].copy(), 'unique_ips': len(s['ips'])}
 
 
 def parse_log_lines(lines, now, hours=24):
